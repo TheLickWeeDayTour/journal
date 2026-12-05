@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Futures trade journal</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#1b2530;--mute:#66727c;--rule:#cbd3cc;--win:#1f7a4d;--loss:#b3372f;--acc:#2b4c7e;--accfg:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171c;--card:#1a2128;--ink:#e6ebee;--mute:#92a0aa;--rule:#2b343c;--win:#4cc38a;--loss:#f07a70;--acc:#8db0e6;--accfg:#10171d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171c;--card:#1a2128;--ink:#e6ebee;--mute:#92a0aa;--rule:#2b343c;--win:#4cc38a;--loss:#f07a70;--acc:#8db0e6;--accfg:#10171d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:1.05rem;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:.92rem}
+.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.win{color:var(--win)}.loss{color:var(--loss)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--rule);border-radius:6px;background:var(--card);overflow:hidden}
+.stats div{padding:12px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.stats div:nth-child(3n){border-right:0}.stats div:nth-child(n+4){border-bottom:0}
+.stats small{display:block;color:var(--mute);font-size:.8rem}
+.stats b{font-size:1.15rem}
+form,.box{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:.85rem;color:var(--mute)}
+input,select,textarea{width:100%;margin-top:3px;padding:9px 10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px}
+textarea{resize:vertical;min-height:64px}
+.full{grid-column:1/-1}
+button{font:inherit;cursor:pointer;border-radius:4px;padding:9px 14px;border:1px solid var(--acc);background:var(--acc);color:var(--accfg)}
+button.ghost{background:transparent;color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.trade{background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:6px;padding:12px;margin-bottom:10px}
+.trade.w{border-left-color:var(--win)}.trade.l{border-left-color:var(--loss)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.meta{color:var(--mute);font-size:.85rem}
+.note{margin:6px 0 0;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.del{padding:4px 10px;font-size:.8rem;margin-top:8px}
+.empty{color:var(--mute);padding:18px;border:1px dashed var(--rule);border-radius:6px;text-align:center}
+.bars div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--rule)}
+details{margin-top:28px}summary{cursor:pointer;font-weight:600}
+.out{margin-top:10px;font-size:.95rem}
+.curve{width:100%;height:120px;display:block}.open{border-left-color:var(--acc)}.inl{display:flex;gap:8px;margin-top:8px}.inl input{margin:0}
+.calhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.calhead b{font-size:.92rem;text-align:center;flex:1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:10px}
+.cal .h{text-align:center;color:var(--mute);font-size:.75rem}
+.cal .cd{display:flex;flex-direction:column;justify-content:space-between;min-height:56px;padding:3px 4px;border:1px solid var(--rule);border-radius:4px;background:var(--card);color:var(--ink);font-size:.7rem;text-align:left;overflow:hidden}
+.cal .cd span{color:var(--mute)}.cal .cd i{font-style:normal;color:var(--mute)}
+.cal .cw{background:color-mix(in srgb,var(--win) 18%,var(--card))}.cal .cl{background:color-mix(in srgb,var(--loss) 18%,var(--card))}
+.cal .cd.sel{outline:2px solid var(--acc)}
+.foot{color:var(--mute);font-size:.82rem;margin-top:28px}
+@media (max-width:420px){.stats b{font-size:1rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>Futures trade journal</h1>
+<p class="sub">Log closed trades, see what actually works, and spot the mindsets that cost you money. Amounts are in USDT.</p>
+
+<div class="grid" style="margin-bottom:10px"><label>Pair<select id="fp"></select></label><label>Month<select id="fm"></select></label></div>
+<section class="stats" id="stats" aria-label="Summary"></section>
+
+<h2>Position size calculator</h2>
+<div class="box">
+<div class="grid">
+<label class="full">Market<select id="c_mk"><option value="gold">Gold CFD on MT5 (lots)</option><option value="crypto">Crypto futures (position size)</option></select></label>
+<label>Account balance<input type="number" id="c_acc" step="any" min="0" inputmode="decimal"></label>
+<label>Leverage (x)<input type="number" id="c_lev" step="any" min="1" value="100" inputmode="decimal"></label>
+<label>Entry price<input type="number" id="c_in" step="any" min="0" inputmode="decimal"></label>
+<label>Stop-loss price<input type="number" id="c_sl" step="any" min="0" inputmode="decimal"></label>
+<label>Risk per trade (%)<input type="number" id="c_risk" step="any" min="0" value="1" inputmode="decimal"></label>
+<label><span id="c_szl">Lot size</span><input type="number" id="c_size" step="any" min="0" inputmode="decimal"></label>
+</div>
+<p class="meta" style="margin:8px 0 0">Fill in either the risk % or the size. The other one is worked out for you.</p>
+<div class="out num" id="c_out" aria-live="polite"></div>
+</div>
+
+<h2>Quick entry (MT5 CFD)</h2>
+<form id="g"><div class="grid">
+<label>Date<input type="date" id="g_date" required></label>
+<label>Direction<select id="g_side"><option value="Long">Buy</option><option value="Short">Sell</option></select></label>
+<label>Lots<input type="number" id="g_lots" step="any" min="0" required inputmode="decimal"></label>
+<label>Entry price<input type="number" id="g_in" step="any" min="0" required inputmode="decimal"></label>
+<label>Stop-loss price (empty if none)<input type="number" id="g_st" step="any" min="0" inputmode="decimal"></label>
+<label>Exit price<input type="number" id="g_out" step="any" min="0" required inputmode="decimal"></label>
+<div class="full"><button type="button" class="ghost" id="g_hit">Stopped out: use my stop-loss as exit</button></div>
+<label class="full">Profit (calculated, you can change it)<input type="number" id="g_pl" step="any" required inputmode="decimal"></label>
+<div class="full"><button type="submit">Save trade</button></div>
+</div></form>
+
+<h2>Quick entry (crypto futures)</h2>
+<form id="h"><div class="grid">
+<label>Date<input type="date" id="h_date" required></label>
+<label>Pair<input id="h_pair" value="BTCUSDT" required></label>
+<label>Direction<select id="h_side"><option value="Long">Long</option><option value="Short">Short</option></select></label>
+<label>Entry price<input type="number" id="h_in" step="any" min="0" required inputmode="decimal"></label>
+<label>Stop-loss price (empty if none)<input type="number" id="h_st" step="any" min="0" inputmode="decimal"></label>
+<label>Exit price<input type="number" id="h_out" step="any" min="0" required inputmode="decimal"></label>
+<div class="full"><button type="button" class="ghost" id="h_hit">Stopped out: use my stop-loss as exit</button></div>
+<label>Margin used<input type="number" id="h_mg" step="any" min="0" required inputmode="decimal"></label>
+<label>Leverage (x)<input type="number" id="h_lev" step="any" min="1" value="3" required inputmode="decimal"></label>
+<label class="full">Profit or loss (calculated, you can change it)<input type="number" id="h_pl" step="any" required inputmode="decimal"></label>
+<div class="full"><button type="submit">Save trade</button></div>
+</div></form>
+
+<details><summary>Detailed entry (open positions, leverage, notes)</summary>
+<h2 style="margin-top:14px">Log a crypto futures trade</h2>
+<form id="f">
+<div class="grid">
+<label>Date<input type="date" id="date" value="" required></label>
+<label>Pair<input id="pair" value="BTCUSDT" required></label>
+<label>Direction<select id="side"><option>Long</option><option>Short</option></select></label>
+<label>Mindset<select id="emo"><option>Calm</option><option>Confident</option><option>FOMO</option><option>Fear</option><option>Revenge</option></select></label>
+<label>Entry price<input type="number" id="entry" step="any" min="0" required></label>
+<label>Exit price (empty if still open)<input type="number" id="exit" step="any" min="0"></label>
+<label>Margin used<input type="number" id="margin" step="any" min="0" required></label>
+<label>Leverage (x)<input type="number" id="lev" step="any" min="1" value="3" required></label>
+<label>Fees and funding paid<input type="number" id="fees" step="any" min="0" value="0"></label>
+<label>Stop-loss set?<select id="sl"><option>Yes</option><option>No</option></select></label>
+<label class="full">Why did you take it, and what happened?<textarea id="notes"></textarea></label>
+<div class="full"><button type="submit">Save trade</button></div>
+</div>
+</form>
+</details>
+
+<h2>Open positions</h2>
+<div id="open"></div>
+
+<h2>Profit curve</h2>
+<div class="box" id="curve"></div>
+
+<h2>Calendar</h2>
+<div class="box"><div class="calhead"><button type="button" class="ghost" id="cprev" aria-label="Previous month">&lsaquo;</button><b id="ctitle"></b><button type="button" class="ghost" id="cnext" aria-label="Next month">&rsaquo;</button></div>
+<div class="cal" id="cal"></div><div class="meta" id="cday" style="margin-top:10px"></div></div>
+
+<h2>Closed trades</h2>
+<div id="list"></div>
+
+<h2>P&amp;L by mindset</h2>
+<div class="box bars" id="mind"></div>
+
+<details><summary>Import from CSV</summary><div class="box" style="margin-top:10px"><label>Paste CSV copied from this journal, including the first line<textarea id="imp"></textarea></label><p><button type="button" id="impbtn">Import trades</button></p></div></details>
+
+<p class="foot">Your trades are saved in this browser only, so your laptop and phone each keep their own journal. Clearing site data erases it. Use Copy CSV to back up or move entries.</p>
+<p><button class="ghost" id="copy" type="button">Copy CSV</button> <span class="meta" id="msg"></span></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let T=[];
+try{T=JSON.parse(localStorage.getItem('tj_trades')||'[]')}catch(e){T=[]}
+function save(){try{localStorage.setItem('tj_trades',JSON.stringify(T))}catch(e){$('msg').textContent='Could not save in this browser.'}}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>(n<0?'-':'+')+Math.abs(n).toFixed(2);
+const isClosed=t=>t.exit!=null||t.profit!=null;
+const pnl=t=>t.profit!=null?t.profit:(t.side==='Long'?1:-1)*(t.exit-t.entry)/t.entry*t.margin*t.lev-t.fees;
+let pending=null;
+
+function renderClosed(T){
+  const P=T.map(pnl),W=P.filter(x=>x>0),L=P.filter(x=>x<=0);
+  const net=P.reduce((a,b)=>a+b,0),gw=W.reduce((a,b)=>a+b,0),gl=Math.abs(L.reduce((a,b)=>a+b,0));
+  const cls=n=>n>=0?'win':'loss';
+  $('stats').innerHTML=
+   `<div><small>Net P&amp;L</small><b class="num ${cls(net)}">${T.length?money(net):'0.00'}</b></div>`+
+   `<div><small>Win rate</small><b class="num">${T.length?Math.round(W.length/T.length*100)+'%':'-'}</b></div>`+
+   `<div><small>Profit factor</small><b class="num">${gl?(gw/gl).toFixed(2):(gw?'∞':'-')}</b></div>`+
+   `<div><small>Average win</small><b class="num win">${W.length?money(gw/W.length):'-'}</b></div>`+
+   `<div><small>Average loss</small><b class="num loss">${L.length?money(-gl/L.length):'-'}</b></div>`+
+   `<div><small>Trades</small><b class="num">${T.length}</b></div>`;
+  const sorted=[...T].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  $('list').innerHTML=sorted.length?sorted.map(t=>{
+    const p=pnl(t),cfd=t.lots!=null,roi=t.margin>0?p/t.margin*100:0;
+    return `<div class="trade ${p>=0?'w':'l'}"><div class="row"><b>${esc(t.pair)} · ${t.side} ${cfd?t.lots+' lots':(t.lev?t.lev+'x':'')}</b><b class="num ${cls(p)}">${money(p)}${cfd?'':' ('+roi.toFixed(1)+'%)'}</b></div>
+    <div class="meta num">${esc(t.date)} · in ${t.entry}${t.exit!=null?' · out '+t.exit:''}${t.stop?' · stop '+t.stop:''}${cfd?'':' · margin '+t.margin}</div>
+    <div class="meta">Mindset: ${esc(t.emo)} · Stop-loss: ${esc(t.sl)}</div>
+    ${t.notes?`<p class="note">${esc(t.notes)}</p>`:''}
+    <button class="ghost del" data-id="${t.id}">${pending===t.id?'Tap again to delete':'Delete'}</button></div>`}).join('')
+   :'<div class="empty">No trades yet. Log your first closed trade above.</div>';
+  const g={};T.forEach((t,i)=>{(g[t.emo]=g[t.emo]||{n:0,p:0}).n++;g[t.emo].p+=P[i]});
+  const ks=Object.keys(g);
+  $('mind').innerHTML=ks.length?ks.map(k=>`<div><span>${esc(k)} (${g[k].n})</span><b class="num ${cls(g[k].p)}">${money(g[k].p)}</b></div>`).join(''):'<span class="meta">Appears once you have logged trades.</span>';
+}
+
+let FP='',FM='',CSEL='',CM=new Date();CM=new Date(CM.getFullYear(),CM.getMonth(),1);
+function calendar(){
+  const y=CM.getFullYear(),m=CM.getMonth(),by={},ok=t=>isClosed(t)&&(!FP||t.pair===FP);
+  T.filter(ok).forEach(t=>{const v=by[t.date]=by[t.date]||{n:0,p:0};v.n++;v.p+=pnl(t)});
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  let tot=0,cnt=0,h=['S','M','T','W','T','F','S'].map(x=>`<div class="h">${x}</div>`).join('');
+  for(let i=0;i<first;i++)h+='<div></div>';
+  for(let d=1;d<=days;d++){
+    const k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),v=by[k];
+    if(v){tot+=v.p;cnt+=v.n}
+    h+=`<button type="button" class="cd ${v?(v.p>=0?'cw':'cl'):''}${k===CSEL?' sel':''}" data-d="${k}"><span>${d}</span>${v?`<b class="num ${v.p>=0?'win':'loss'}">${v.p>=0?'+':''}${Math.abs(v.p)>=10?Math.round(v.p):v.p.toFixed(1)}</b><i>×${v.n}</i>`:''}</button>`;
+  }
+  $('cal').innerHTML=h;
+  $('ctitle').textContent=CM.toLocaleString('en',{month:'long',year:'numeric'})+(cnt?' · '+money(tot)+' · '+cnt+' trades':'');
+  const dt=T.filter(t=>t.date===CSEL&&ok(t));
+  $('cday').innerHTML=!CSEL?'Tap a day to see its trades.':'<b>'+CSEL+'</b>: '+(dt.length?dt.map(t=>esc(t.pair)+' '+esc(t.side)+' <span class="num '+(pnl(t)>=0?'win':'loss')+'">'+money(pnl(t))+'</span>').join(' · '):'no trades');
+}
+$('cprev').addEventListener('click',()=>{CM=new Date(CM.getFullYear(),CM.getMonth()-1,1);calendar()});
+$('cnext').addEventListener('click',()=>{CM=new Date(CM.getFullYear(),CM.getMonth()+1,1);calendar()});
+$('cal').addEventListener('click',e=>{const b=e.target.closest('.cd');if(!b)return;CSEL=b.dataset.d;calendar()});
+const closed=()=>T.filter(t=>isClosed(t)&&(!FP||t.pair===FP)&&(!FM||t.date.slice(0,7)===FM));
+function fill(){
+  const all=T.filter(isClosed);
+  const ps=[...new Set(all.map(t=>t.pair))].sort(),ms=[...new Set(all.map(t=>t.date.slice(0,7)))].sort().reverse();
+  if(FP&&!ps.includes(FP))FP='';if(FM&&!ms.includes(FM))FM='';
+  $('fp').innerHTML='<option value="">All pairs</option>'+ps.map(p=>`<option${p===FP?' selected':''}>${esc(p)}</option>`).join('');
+  $('fm').innerHTML='<option value="">All months</option>'+ms.map(m=>`<option${m===FM?' selected':''}>${esc(m)}</option>`).join('');
+}
+$('fp').addEventListener('change',e=>{FP=e.target.value;render()});
+$('fm').addEventListener('change',e=>{FM=e.target.value;render()});
+function render(){fill();renderClosed(closed());renderOpen();curve();calendar()}
+function renderOpen(){
+  const O=T.filter(t=>!isClosed(t));
+  $('open').innerHTML=O.length?O.map(t=>`<div class="trade open"><div class="row"><b>${esc(t.pair)} · ${t.side} ${t.lev}x</b><span class="meta num">${esc(t.date)}</span></div>
+  <div class="meta num">in ${t.entry} · margin ${t.margin}</div>
+  <div class="meta">Mindset: ${esc(t.emo)} · Stop-loss: ${esc(t.sl)}</div>
+  ${t.notes?`<p class="note">${esc(t.notes)}</p>`:''}
+  <div class="inl"><input type="number" step="any" min="0" placeholder="Exit price" data-x="${t.id}"><button type="button" data-close="${t.id}">Close trade</button></div></div>`).join(''):'<div class="empty">No open positions.</div>';
+}
+function curve(){
+  const C=closed().sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);
+  if(C.length<2){$('curve').innerHTML='<span class="meta">Shows once you have two closed trades.</span>';return}
+  let s=0;const pts=[0,...C.map(t=>s+=pnl(t))];
+  const mn=Math.min(...pts),mx=Math.max(...pts),r=(mx-mn)||1;
+  const d=pts.map((v,i)=>(i/(pts.length-1)*300).toFixed(1)+','+(110-(v-mn)/r*100).toFixed(1)).join(' ');
+  const z=(110-(0-mn)/r*100).toFixed(1);
+  $('curve').innerHTML=`<svg class="curve" viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="Cumulative profit and loss"><line x1="0" x2="300" y1="${z}" y2="${z}" stroke="var(--rule)" stroke-dasharray="3 3"/><polyline points="${d}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="meta num">Now ${money(s)} · low ${money(mn)} · high ${money(mx)}</div>`;
+}
+$('open').addEventListener('click',e=>{
+  const b=e.target.closest('[data-close]');if(!b)return;
+  const id=+b.dataset.close,inp=document.querySelector('[data-x="'+id+'"]'),v=parseFloat(inp.value);
+  if(!(v>0)){inp.focus();return}
+  const t=T.find(x=>x.id===id);if(t){t.exit=v;save();render()}
+});
+function parseCSV(s){const R=[];let r=[],f='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;r.push(f);f='';R.push(r);r=[]}else f+=c}
+  if(f||r.length){r.push(f);R.push(r)}return R}
+$('impbtn').addEventListener('click',()=>{
+  const rows=parseCSV($('imp').value.trim()).slice(1);let n=0;
+  rows.forEach((c,k)=>{if(c.length<11||!(+c[4]>0))return;T.push({id:Date.now()+k,date:c[0],pair:c[1],side:c[2],lev:+c[3],entry:+c[4],exit:c[5]===''?null:+c[5],margin:+c[6],fees:+c[7]||0,emo:c[9],sl:c[10],notes:c[11]||'',...(isFinite(parseFloat(c[8]))?{profit:+c[8]}:{}),...(+c[6]===0?{lots:c[3]===''?null:+c[3],lev:1}:{})});n++});
+  if(n){save();render();$('imp').value=''}
+  $('msg').textContent=n?n+' trades imported.':'No valid rows found. Paste the CSV exactly as copied, including the first line.';
+});
+function auto(k){
+  const f=k+'_',pl=$(f+'pl');
+  if(pl.dataset.man==='1')return;
+  const d=$(f+'side').value==='Long'?1:-1,en=+$(f+'in').value,ex=+$(f+'out').value,sz=k==='g'?+$('g_lots').value:+$('h_mg').value;
+  if(!(en>0&&ex>0&&sz>0)){pl.value='';return}
+  const v=k==='g'?d*(ex-en)*sz*100:d*(ex-en)/en*sz*(+$('h_lev').value||1);
+  pl.value=isFinite(v)?v.toFixed(2):'';
+}
+[['g',['side','lots','in','out']],['h',['side','in','out','mg','lev']]].forEach(([k,ids])=>{
+  ids.forEach(x=>{const el=$(k+'_'+x);el.addEventListener('input',()=>auto(k));el.addEventListener('change',()=>auto(k))});
+  $(k+'_pl').addEventListener('input',e=>{e.target.dataset.man=e.target.value===''?'0':'1';if(e.target.value==='')auto(k)});
+  $(k+'_hit').addEventListener('click',()=>{const st=$(k+'_st');if(!(+st.value>0)){st.focus();return}$(k+'_out').value=st.value;auto(k)});
+});
+$('g').addEventListener('submit',e=>{
+  e.preventDefault();
+  const st=+$('g_st').value;
+  T.push({id:Date.now(),date:$('g_date').value,pair:'XAUUSD',side:$('g_side').value,emo:'Not noted',entry:+$('g_in').value,exit:+$('g_out').value||null,stop:st||null,margin:0,lev:1,lots:+$('g_lots').value,profit:+$('g_pl').value,fees:0,sl:st>0?'Yes':'No',notes:''});
+  save();['g_in','g_st','g_out','g_lots','g_pl'].forEach(i=>$(i).value='');$('g_pl').dataset.man='0';
+  render();
+});
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+$('date').value=today();['g_date','h_date'].forEach(i=>$(i).value=today());
+$('h').addEventListener('submit',e=>{
+  e.preventDefault();
+  const st=+$('h_st').value;
+  T.push({id:Date.now(),date:$('h_date').value,pair:$('h_pair').value.trim().toUpperCase(),side:$('h_side').value,emo:'Not noted',entry:+$('h_in').value,exit:+$('h_out').value||null,stop:st||null,margin:+$('h_mg').value,lev:+$('h_lev').value||null,lots:null,profit:+$('h_pl').value,fees:0,sl:st>0?'Yes':'No',notes:''});
+  save();['h_in','h_st','h_out','h_mg','h_pl'].forEach(i=>$(i).value='');$('h_pl').dataset.man='0';
+  render();
+});
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  T.push({id:Date.now(),date:$('date').value,pair:$('pair').value.trim().toUpperCase(),side:$('side').value,emo:$('emo').value,
+    entry:+$('entry').value,exit:$('exit').value===''?null:+$('exit').value,margin:+$('margin').value,lev:+$('lev').value,fees:+$('fees').value||0,
+    sl:$('sl').value,notes:$('notes').value.trim()});
+  save();
+  ['entry','exit','margin','notes'].forEach(i=>$(i).value='');
+  render();
+});
+
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('.del');if(!b)return;
+  const id=+b.dataset.id;
+  if(pending===id){T=T.filter(t=>t.id!==id);pending=null;save()}else pending=id;
+  render();
+});
+
+$('copy').addEventListener('click',async()=>{
+  const h='date,pair,side,leverage,entry,exit,margin,fees,pnl,mindset,stop_loss,notes';
+  const rows=T.filter(isClosed).map(t=>[t.date,t.pair,t.side,(t.lots!=null?t.lots:(t.lev??'')),t.entry,(t.exit??''),t.margin,t.fees,pnl(t).toFixed(2),t.emo,t.sl,'"'+t.notes.replace(/"/g,'""')+'"'].join(','));
+  try{await navigator.clipboard.writeText([h,...rows].join('\n'));$('msg').textContent='Copied. Paste it into a spreadsheet or notes app.'}
+  catch(e){$('msg').textContent='Copy was blocked by this browser.'}
+});
+
+let DRV='risk';
+function calc(){
+  const gold=$('c_mk').value==='gold',a=+$('c_acc').value,i=+$('c_in').value,s=+$('c_sl').value,l=+$('c_lev').value||1,o=$('c_out');
+  $('c_szl').textContent=gold?'Lot size':'Position size';
+  try{localStorage.setItem('tj_calc',JSON.stringify({mk:$('c_mk').value,a:$('c_acc').value,r:$('c_risk').value,l:$('c_lev').value}))}catch(e){}
+  if(!(i>0&&s>0)||i===s){o.textContent='Enter entry and stop-loss. The result appears automatically.';return}
+  const dist=Math.abs(i-s),per=gold?dist*100:dist/i;
+  let size,risk,h='';
+  if(DRV==='risk'){
+    const r=+$('c_risk').value;
+    if(!(a>0&&r>0)){o.textContent='Enter your balance and risk %.';return}
+    size=a*r/100/per;if(gold)size=Math.floor(size*100)/100;
+    if(gold&&size<0.01){
+      $('c_size').value='';const r1=per*0.01;
+      o.innerHTML='<span class="loss">Too small for the 0.01 minimum lot. Even 0.01 lots would risk '+r1.toFixed(2)+' ('+(r1/a*100).toFixed(1)+'% of your balance). Use a closer stop or skip this trade.</span>';return}
+    $('c_size').value=size.toFixed(2);risk=size*per;
+  }else{
+    size=+$('c_size').value;
+    if(!(size>0)){o.textContent='Enter a size or a risk %.';return}
+    risk=size*per;if(a>0)$('c_risk').value=(risk/a*100).toFixed(2);
+  }
+  const m=gold?size*100*i/l:size/l;
+  h='Risk if stopped out: '+risk.toFixed(2)+(a>0?' ('+(risk/a*100).toFixed(2)+'% of balance)':'')+'<br>Margin needed at '+l+'x: '+m.toFixed(2);
+  if(a>0&&m>a)h+='<br><span class="loss">That margin is more than your balance.</span>';
+  if(!gold&&dist/i>=1/l)h+='<br><span class="loss">Your stop is beyond the liquidation distance. You would be liquidated first.</span>';
+  o.innerHTML=h;
+}
+try{const sv=JSON.parse(localStorage.getItem('tj_calc')||'null');if(sv){$('c_mk').value=sv.mk||'gold';$('c_acc').value=sv.a||'';$('c_risk').value=sv.r||'1';$('c_lev').value=sv.l||'100'}}catch(e){}
+['c_mk','c_acc','c_in','c_sl','c_lev'].forEach(i=>{$(i).addEventListener('input',calc);$(i).addEventListener('change',calc)});
+$('c_risk').addEventListener('input',()=>{DRV='risk';calc()});
+$('c_size').addEventListener('input',()=>{DRV='size';calc()});
+calc();
+render();
+</script>
+</body>
+</html>
